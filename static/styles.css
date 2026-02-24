@@ -1,0 +1,177 @@
+:root {
+  --bg: #090c12;
+  --bg-accent: #131a26;
+  --card: rgba(19, 25, 39, 0.72);
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #ecf1ff;
+  --muted: #a8b4d7;
+  --good: #2be38a;
+  --warn: #ffcb57;
+  --danger: #ff6573;
+  --box: #58a6ff;
+  --center: #2be38a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at 15% 10%, rgba(87, 127, 255, 0.16), transparent 40%),
+    radial-gradient(circle at 80% 20%, rgba(43, 227, 138, 0.14), transparent 40%),
+    linear-gradient(180deg, #090c12 0%, #070a10 100%);
+}
+
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 22px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
+}
+
+.card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.pill {
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border: 1px solid var(--line);
+}
+
+.pill-live {
+  color: #0d311f;
+  background: var(--good);
+}
+
+.pill-stale {
+  color: #3a2a00;
+  background: var(--warn);
+}
+
+.pill-waiting {
+  color: #3f2227;
+  background: var(--danger);
+}
+
+.canvas-wrap {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--bg-accent), #101729);
+  padding: 14px;
+}
+
+#tracker-canvas {
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  display: block;
+  border-radius: 12px;
+  background: #0b111d;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(120px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.metric {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  background: rgba(6, 10, 17, 0.55);
+}
+
+.metric-label {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.metric-value {
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.legend {
+  margin-top: 14px;
+  display: flex;
+  gap: 20px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.dot-center {
+  background: var(--center);
+}
+
+.dot-box {
+  background: var(--box);
+}
+
+@media (max-width: 860px) {
+  .page {
+    padding: 14px;
+  }
+
+  .card {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .card-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .metrics {
+    grid-template-columns: repeat(2, minmax(120px, 1fr));
+  }
+
+  .legend {
+    flex-direction: column;
+    gap: 8px;
+  }
+}

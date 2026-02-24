@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 Wachtrij Visualisatie</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <main class="page">
+    <section class="card">
+      <header class="card-header">
+        <div>
+          <h1>ESP32 Person Tracker</h1>
+          <p>Live 96x96 heatfield met positiepunten</p>
+        </div>
+        <div id="status-pill" class="pill pill-waiting">Geen data</div>
+      </header>
+
+      <div class="canvas-wrap">
+        <canvas id="tracker-canvas" width="960" height="960"></canvas>
+      </div>
+
+      <section class="metrics">
+        <article class="metric">
+          <span class="metric-label">Frame</span>
+          <span id="frame-id" class="metric-value">-</span>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Personen</span>
+          <span id="person-count" class="metric-value">0</span>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Bron</span>
+          <span id="source" class="metric-value">-</span>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Laatste update</span>
+          <span id="age" class="metric-value">-</span>
+        </article>
+      </section>
+
+      <section class="legend">
+        <div><span class="dot dot-center"></span> Middenpunt van detectie</div>
+        <div><span class="dot dot-box"></span> Bounding box</div>
+      </section>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
