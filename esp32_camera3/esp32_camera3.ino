@@ -28,28 +28,18 @@
 #include "edge-impulse-sdk/dsp/image/image.hpp"
 
 #include "esp_camera.h"
+#include <WiFi.h>
+#include <WebServer.h>
 
-// Select camera model - find more camera models in camera_pins.h file here
-// https://github.com/espressif/arduino-esp32/blob/master/libraries/ESP32/examples/Camera/CameraWebServer/camera_pins.h
+// WiFi — vul je netwerk in
+#define WIFI_SSID     "Sunrise_2.4GHz_44B648"
+#define WIFI_PASSWORD "q5pcqR5tby32"
+
+// Camera pins — zie camera_pins.h, kies daar je board (XIAO_ESP32S3 of ESP32S3_EYE)
+// BELANGRIJK: Arduino IDE > Tools > PSRAM > "OPI PSRAM" of "Enabled"
+#include "camera_pins.h"
 
 #define DEBUG_INFO
-
-#define PWDN_GPIO_NUM     -1 
-#define RESET_GPIO_NUM    -1 
-#define XCLK_GPIO_NUM     10 
-#define SIOD_GPIO_NUM     40 
-#define SIOC_GPIO_NUM     39
-#define Y9_GPIO_NUM       48 
-#define Y8_GPIO_NUM       11 
-#define Y7_GPIO_NUM       12 
-#define Y6_GPIO_NUM       14 
-#define Y5_GPIO_NUM       16 
-#define Y4_GPIO_NUM       18 
-#define Y3_GPIO_NUM       17 
-#define Y2_GPIO_NUM       15 
-#define VSYNC_GPIO_NUM    38 
-#define HREF_GPIO_NUM     47 
-#define PCLK_GPIO_NUM     13
 
 /* Constant defines -------------------------------------------------------- */
 #define EI_CAMERA_RAW_FRAME_BUFFER_COLS           320
@@ -60,6 +50,12 @@
 static bool debug_nn = false; // Set this to true to see e.g. features generated from the raw signal
 static bool is_initialised = false;
 uint8_t *snapshot_buf; //points to the output of the capture
+
+// Live camera stream (WiFi)
+#define LAST_JPEG_MAX 32768
+static uint8_t *last_jpeg = NULL;
+static size_t last_jpeg_len = 0;
+WebServer streamServer(80);
 
 static camera_config_t camera_config = {
     .pin_pwdn = PWDN_GPIO_NUM,
@@ -102,6 +98,28 @@ bool ei_camera_capture(uint32_t img_width, uint32_t img_height, uint8_t *out_buf
 /**
 * @brief      Arduino setup function
 */
+void handleCam() {
+    if (last_jpeg != NULL && last_jpeg_len > 0) {
+        streamServer.sendHeader("Access-Control-Allow-Origin", "*");
+        streamServer.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+        streamServer.sendHeader("Pragma", "no-cache");
+        streamServer.sendHeader("Expires", "0");
+        streamServer.setContentLength(last_jpeg_len);
+        streamServer.send(200, "image/jpeg", "");
+        streamServer.sendContent((const char*)last_jpeg, last_jpeg_len);
+    } else {
+        streamServer.send(503, "text/plain", "No frame yet");
+    }
+}
+
+void handleStatus() {
+    String msg = "OK\nWiFi: connected\nCamera init: ";
+    msg += is_initialised ? "yes" : "NO";
+    msg += "\nFrame ready: ";
+    msg += (last_jpeg != NULL && last_jpeg_len > 0) ? "yes" : "no";
+    streamServer.send(200, "text/plain", msg);
+}
+
 void setup()
 {
     // put your setup code here, to run once:
@@ -109,6 +127,26 @@ void setup()
     //comment out the below line to start inference immediately after upload
     while (!Serial);
     Serial.println("Edge Impulse Inferencing Demo");
+
+    // WiFi + live stream
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    int wf = 0;
+    while (WiFi.status() != WL_CONNECTED && wf < 20) {
+        delay(500);
+        Serial.print(".");
+        wf++;
+    }
+    if (WiFi.status() == WL_CONNECTED) {
+        streamServer.on("/cam", handleCam);
+        streamServer.on("/status", handleStatus);
+        streamServer.begin();
+        Serial.printf("\nWiFi OK. Live camera: http://%s/cam\n", WiFi.localIP().toString().c_str());
+        Serial.printf("CAM_IP:%s\n", WiFi.localIP().toString().c_str());
+    } else {
+        Serial.println("\nWiFi niet verbonden — live camera uitgeschakeld");
+    }
+
     if (ei_camera_init() == false) {
         ei_printf("Failed to initialize Camera!\r\n");
     }
@@ -127,6 +165,8 @@ void setup()
 */
 void loop()
 {
+    streamServer.handleClient();
+
     static uint32_t timer = millis();
     static int nCounter = 0;
 
@@ -325,6 +365,15 @@ bool ei_camera_capture(uint32_t img_width, uint32_t img_height, uint8_t *out_buf
     if (!fb) {
         ei_printf("Camera capture failed\n");
         return false;
+    }
+
+    // Kopieer JPEG voor live stream (WiFi)
+    if (fb->len > 0 && fb->len <= LAST_JPEG_MAX) {
+        if (last_jpeg == NULL) last_jpeg = (uint8_t*)ps_malloc(LAST_JPEG_MAX);
+        if (last_jpeg != NULL) {
+            memcpy(last_jpeg, fb->buf, fb->len);
+            last_jpeg_len = fb->len;
+        }
     }
 
    bool converted = fmt2rgb888(fb->buf, fb->len, PIXFORMAT_JPEG, snapshot_buf);

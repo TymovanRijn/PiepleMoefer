@@ -15,13 +15,20 @@ const ageEl         = document.getElementById("age");
 const statusDot     = document.getElementById("status-dot");
 const statusLabel   = document.getElementById("status-label");
 const detectionList = document.getElementById("detection-list");
+const camImg        = document.getElementById("cam-img");
+const camPlaceholder= document.getElementById("cam-placeholder");
+const camIpInput    = document.getElementById("cam-ip-input");
+const camConnectBtn = document.getElementById("cam-connect-btn");
 
 // ── State ──────────────────────────────────────────────────────────────────
 
-let trails    = {};     // id -> [{cx,cy}, ...]
-let lastDets  = [];
-let histData  = [];
-let lastFrameId = -1;
+let trails         = {};
+let lastDets       = [];
+let histData       = [];
+let lastFrameId    = -1;
+let camUrl         = null;  // proxy URL: /api/cam?ip=...
+let camIp          = null;  // ESP32 IP
+let useDirectUrl   = false; // fallback: direct naar ESP32 als proxy faalt
 
 // ── Status ─────────────────────────────────────────────────────────────────
 
@@ -260,6 +267,29 @@ function render(data) {
 
   updateDetectionList(dets);
   drawHistory();
+
+  // Live camera — proxy of direct
+  const rawUrl = data.cam_url || null;
+  const ip = extractIp(rawUrl) || camIp;
+  if (ip) {
+    camIp = ip;
+    camUrl = useDirectUrl ? "http://" + ip + "/cam" : "/api/cam?ip=" + encodeURIComponent(ip);
+    camPlaceholder.classList.add("hidden");
+    camImg.classList.remove("hidden");
+  } else if (camIp && camUrl) {
+    camPlaceholder.classList.add("hidden");
+    camImg.classList.remove("hidden");
+  } else {
+    camPlaceholder.classList.remove("hidden");
+    camImg.classList.add("hidden");
+    camImg.removeAttribute("src");
+  }
+}
+
+function extractIp(url) {
+  if (!url || typeof url !== "string") return null;
+  const m = url.match(/\/\/([^\/:]+)/);
+  return m ? m[1] : null;
 }
 
 // ── Poll ──────────────────────────────────────────────────────────────────
@@ -274,9 +304,48 @@ async function poll() {
   }
 }
 
+// ── Live camera refresh ────────────────────────────────────────────────────
+
+async function refreshCam() {
+  if (!camIp) return;
+  const url = useDirectUrl
+    ? "http://" + camIp + "/cam?t=" + Date.now()
+    : "/api/cam?ip=" + encodeURIComponent(camIp) + "&t=" + Date.now();
+  try {
+    const res = await fetch(url, { cache: "no-store", mode: useDirectUrl ? "cors" : "same-origin" });
+    if (res.ok) {
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      if (camImg._prevBlob) URL.revokeObjectURL(camImg._prevBlob);
+      camImg._prevBlob = blobUrl;
+      camImg.src = blobUrl;
+    }
+  } catch (_) {}
+}
+
 // ── Init ──────────────────────────────────────────────────────────────────
 
 drawGrid(canvas.width / SENSOR);
 setStatus("Verbinden…", "dot-waiting");
 poll();
 setInterval(poll, POLL_MS);
+setInterval(refreshCam, 200);
+
+camConnectBtn.addEventListener("click", () => {
+  const ip = (camIpInput.value || "").trim();
+  if (ip) {
+    camIp = ip;
+    camUrl = useDirectUrl ? "http://" + ip + "/cam" : "/api/cam?ip=" + encodeURIComponent(ip);
+    camImg.classList.remove("hidden");
+    camPlaceholder.classList.add("hidden");
+    refreshCam();
+  }
+});
+
+camImg.addEventListener("error", () => {
+  if (camIp && !useDirectUrl) {
+    useDirectUrl = true;
+    camUrl = "http://" + camIp + "/cam";
+    camImg.src = camUrl + "?t=" + Date.now();
+  }
+});

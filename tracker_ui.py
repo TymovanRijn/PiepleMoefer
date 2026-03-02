@@ -4,8 +4,10 @@ import re
 import threading
 import time
 from typing import Dict, List
+from urllib.request import urlopen, Request
+from urllib.error import URLError
 
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, request, Response
 import serial
 
 
@@ -23,6 +25,7 @@ latest_state: Dict = {
     "timestamp": 0.0,
     "detections": [],
     "source": "boot",
+    "cam_url": None,  # http://IP/cam voor live beeld
 }
 
 
@@ -97,6 +100,14 @@ def serial_reader_thread(port: str, baudrate: int) -> None:
                                 )
                             except ValueError:
                                 pass
+                        continue
+
+                    if line.startswith("CAM_IP:"):
+                        ip = line[7:].strip()
+                        if ip:
+                            with state_lock:
+                                latest_state["cam_url"] = f"http://{ip}/cam"
+                            print(f"[serial] Live camera: http://{ip}/cam")
                         continue
 
                     m = OLD_FORMAT_PATTERN.match(line)
@@ -186,15 +197,42 @@ def api_state():
     return jsonify(payload)
 
 
+@app.route("/api/cam")
+def api_cam():
+    """Proxy voor ESP32 camera — browser haalt van localhost, geen caching/CORS."""
+    ip = request.args.get("ip", "").strip()
+    if not ip:
+        return "Missing ip", 400
+    url = f"http://{ip}/cam"
+    try:
+        req = Request(url, headers={"Cache-Control": "no-cache", "User-Agent": "SensorTrack/1.0"})
+        with urlopen(req, timeout=5) as r:
+            data = r.read()
+            ct = r.headers.get("Content-Type", "image/jpeg")
+    except (URLError, OSError) as e:
+        print(f"[cam] Proxy failed {url}: {e}")
+        return str(e), 503
+    resp = Response(data, mimetype=ct)
+    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Expires"] = "0"
+    return resp
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="ESP32 person tracker web UI")
-    parser.add_argument("--port", default="/dev/cu.usbmodem1101", help="Serial port of the ESP32")
+    parser.add_argument("--port", default="/dev/cu.usbmodem101", help="Serial port of the ESP32")
     parser.add_argument("--baud", type=int, default=115200, help="Serial baudrate")
     parser.add_argument("--host", default="0.0.0.0", help="Web host")
     parser.add_argument("--web-port", type=int, default=8000, help="Web server port")
     parser.add_argument("--demo", action="store_true", help="Use fake demo data instead of serial input")
     parser.add_argument("--sensor-size", type=int, default=DEFAULT_SENSOR_SIZE, help="Sensor grid size")
+    parser.add_argument("--esp32-ip", help="ESP32 IP voor live camera (of wordt automatisch van serial gelezen)")
     args = parser.parse_args()
+
+    if args.esp32_ip:
+        with state_lock:
+            latest_state["cam_url"] = f"http://{args.esp32_ip}/cam"
 
     if args.demo:
         t = threading.Thread(target=demo_thread, args=(args.sensor_size,), daemon=True)

@@ -74,6 +74,19 @@
 
     <!-- Canvas area -->
     <main class="stage">
+      <section class="cam-section" id="cam-section">
+        <div class="cam-header">
+          <span class="stage-label">Live camera</span>
+          <div class="cam-ip-row">
+            <input type="text" id="cam-ip-input" placeholder="ESP32 IP (bijv. 192.168.1.100)" />
+            <button type="button" id="cam-connect-btn">Toon</button>
+          </div>
+        </div>
+        <div class="cam-frame" id="cam-frame">
+          <img id="cam-img" alt="Live camera" class="hidden" />
+          <div class="cam-placeholder" id="cam-placeholder">Geen camera — vul ESP32 IP in of wacht op WiFi-verbinding</div>
+        </div>
+      </section>
       <div class="stage-label">Sensorveld &nbsp;<span class="dim">96 × 96 px</span></div>
       <div class="canvas-frame">
         <canvas id="tracker-canvas" width="960" height="960"></canvas>
