@@ -3,49 +3,84 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ESP32 Wachtrij Visualisatie</title>
+  <title>Sensor Positioning — Live Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
-  <main class="page">
-    <section class="card">
-      <header class="card-header">
-        <div>
-          <h1>ESP32 Person Tracker</h1>
-          <p>Live 96x96 heatfield met positiepunten</p>
-        </div>
-        <div id="status-pill" class="pill pill-waiting">Geen data</div>
-      </header>
+  <div class="layout">
 
-      <div class="canvas-wrap">
-        <canvas id="tracker-canvas" width="960" height="960"></canvas>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <circle cx="14" cy="14" r="13" stroke="#3b82f6" stroke-width="1.5"/>
+          <circle cx="14" cy="14" r="4" fill="#3b82f6"/>
+          <circle cx="14" cy="14" r="8.5" stroke="#3b82f6" stroke-width="1" stroke-dasharray="2 3"/>
+        </svg>
+        <span>SensorTrack</span>
       </div>
 
-      <section class="metrics">
-        <article class="metric">
-          <span class="metric-label">Frame</span>
-          <span id="frame-id" class="metric-value">-</span>
-        </article>
-        <article class="metric">
-          <span class="metric-label">Personen</span>
-          <span id="person-count" class="metric-value">0</span>
-        </article>
-        <article class="metric">
-          <span class="metric-label">Bron</span>
-          <span id="source" class="metric-value">-</span>
-        </article>
-        <article class="metric">
-          <span class="metric-label">Laatste update</span>
-          <span id="age" class="metric-value">-</span>
-        </article>
-      </section>
+      <div class="status-block">
+        <div id="status-dot" class="status-dot dot-waiting"></div>
+        <div>
+          <div id="status-label" class="status-label">Geen data</div>
+          <div class="status-sub">ESP32 &bull; 96×96</div>
+        </div>
+      </div>
 
-      <section class="legend">
-        <div><span class="dot dot-center"></span> Middenpunt van detectie</div>
-        <div><span class="dot dot-box"></span> Bounding box</div>
-      </section>
-    </section>
-  </main>
+      <div class="divider"></div>
+
+      <div class="stat-group">
+        <div class="stat">
+          <span class="stat-label">Personen</span>
+          <span id="person-count" class="stat-value big">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Frame #</span>
+          <span id="frame-id" class="stat-value">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Latency</span>
+          <span id="age" class="stat-value">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Bron</span>
+          <span id="source" class="stat-value">—</span>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="history-block">
+        <div class="history-title">Personen — historie</div>
+        <canvas id="history-canvas" width="220" height="64"></canvas>
+      </div>
+
+      <div class="divider"></div>
+
+      <ul id="detection-list" class="detection-list">
+        <!-- filled by JS -->
+      </ul>
+
+      <div class="sidebar-footer">
+        <div class="legend-row"><span class="lsq lsq-box"></span>Bounding box</div>
+        <div class="legend-row"><span class="lsq lsq-dot"></span>Middelpunt</div>
+        <div class="legend-row"><span class="lsq lsq-trail"></span>Bewegingstrail</div>
+      </div>
+    </aside>
+
+    <!-- Canvas area -->
+    <main class="stage">
+      <div class="stage-label">Sensorveld &nbsp;<span class="dim">96 × 96 px</span></div>
+      <div class="canvas-frame">
+        <canvas id="tracker-canvas" width="960" height="960"></canvas>
+      </div>
+    </main>
+
+  </div>
 
   <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>

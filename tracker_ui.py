@@ -120,26 +120,54 @@ def serial_reader_thread(port: str, baudrate: int) -> None:
 
 
 def demo_thread(sensor_size: int) -> None:
+    walkers: List[Dict] = []
+    target_min = 1
+    target_max = 3
+
     while True:
-        count = random.choice([0, 1, 1, 2, 2, 3])
-        detections = []
-        for _ in range(count):
-            w = random.choice([8, 10, 12, 16])
-            h = random.choice([8, 10, 12, 16])
-            x = random.randint(0, max(0, sensor_size - w))
-            y = random.randint(0, max(0, sensor_size - h))
-            detections.append(
+        # Spawn occasionally so people appear to walk through the area.
+        target_count = random.randint(target_min, target_max)
+        if len(walkers) < target_count and random.random() < 0.35:
+            w = random.choice([8, 10, 12, 14])
+            h = random.choice([8, 10, 12, 14, 16])
+            walkers.append(
                 {
-                    "label": "person",
-                    "score": random.uniform(0.62, 0.97),
-                    "x": x,
-                    "y": y,
+                    "x": -w - random.randint(0, 14),
+                    "y": random.randint(8, max(8, sensor_size - h - 8)),
                     "width": w,
                     "height": h,
+                    "vx": random.uniform(1.2, 2.2),
+                    "vy": random.uniform(-0.25, 0.25),
+                    "score": random.uniform(0.72, 0.95),
                 }
             )
+
+        next_walkers: List[Dict] = []
+        detections: List[Dict] = []
+
+        for walker in walkers:
+            # Smooth forward movement with a little vertical drift.
+            walker["x"] += walker["vx"]
+            walker["y"] += walker["vy"] + random.uniform(-0.08, 0.08)
+            walker["y"] = max(0, min(sensor_size - walker["height"], walker["y"]))
+            walker["score"] = max(0.6, min(0.98, walker["score"] + random.uniform(-0.015, 0.015)))
+
+            if walker["x"] <= sensor_size + 3:
+                next_walkers.append(walker)
+                detections.append(
+                    {
+                        "label": "person",
+                        "score": walker["score"],
+                        "x": int(round(walker["x"])),
+                        "y": int(round(walker["y"])),
+                        "width": int(walker["width"]),
+                        "height": int(walker["height"]),
+                    }
+                )
+
+        walkers = next_walkers
         publish_frame(detections, "demo")
-        time.sleep(0.25)
+        time.sleep(0.55)
 
 
 @app.route("/")
